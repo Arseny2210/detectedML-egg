@@ -1,46 +1,39 @@
-# Лабораторная работа 4. Детектирование цветов
+# Детектирование яиц в упаковке и поиск пустых ячеек
 
-## 1. Разметьте фотографии
+Веб-приложение на базе **YOLO26n** и **FastAPI** для автоматического обнаружения яиц в лотке, подсчёта их количества и определения пустых ячеек.
 
-1. Откройте `tools/tuliq-image-annotator/index.html`. Нажмите **Add a folder** и выберите `practice_images`.
-2. Добавьте класс `flower` через **Add a class → Add**. Инструментом **▭** обведите головку каждого цветка отдельной рамкой. Два фото `practice_bg_*.jpg` оставьте без рамок.
-3. До закрытия вкладки выберите **YOLO (.txt)** и нажмите **Export**. Сохраните архив как `student_labels.zip` рядом с `prepare_dataset.py`.
+## Структура проекта
 
-## 2. Откройте проект в PyCharm
+- `app_eggs.py` — серверная часть на FastAPI (REST API `POST /detect`, загрузка весов, постобработка NMS и геометрическая фильтрация рамок).
+- `templates/eggs.html` — веб-интерфейс (загрузка фото, предпросмотр исходного изображения и результата, настройка числа ячеек и порога уверенности).
+- `auto_label_eggs.py` — скрипт автоматической разметки датасета (сегментация в HSV + разделение касающихся яиц эрозией) и разбиения на `train` / `val` / `test`.
+- `train_eggs.py` — скрипт дообучения `YOLO26n` на одном классе (`egg`) и оценки качества на тестовой выборке.
+- `weights/best.pt` — обученные веса модели (`mAP50 = 0.841` на тестовой выборке при `imgsz=640`).
+- `Dockerfile` — конфигурация для развёртывания на облачном хостинге (например, Hugging Face Spaces).
+- `requirements.txt` — зависимости проекта.
 
-Выберите готовое окружение Python 3.11. Если его нет и установка пакетов разрешена, выполните в PowerShell из папки проекта такой набор команд.
+## Установка и запуск локально
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app_eggs.py
 ```
 
-Выберите `.venv\Scripts\python.exe` как интерпретатор. Выполняйте следующие команды в терминале PyCharm с активным окружением.
+После запуска откройте в браузере: `http://127.0.0.1:8000`  
+Документация API (Swagger): `http://127.0.0.1:8000/docs`
 
-## 3. Проверка готового примера
+## Пример использования API
 
-```powershell
-python app_flowers.py
-```
-
-Проверьте готовый детектор на фото цветов и фона из `dataset/images/test`. Затем остановите сервер клавишами **Ctrl+C**. [Открыть детектор](http://127.0.0.1:8000)
-
-## 4. Дообучите YOLO26n
-
-```powershell
-python prepare_dataset.py
-python train_flowers.py
-```
-
-К 23 готовым обучающим фото добавятся 8 ваших. Запишите `mAP50` на `test` из консоли.
-
-## 5. Проверьте свой детектор
-
-```powershell
-python app_flowers.py --student
-```
-
-Проверьте три фото из `dataset/images/test` — с одним цветком, с несколькими и фон. На одном фото сравните пороги 0,25 и 0,50. [Открыть детектор](http://127.0.0.1:8000)
-
-**Что сдать** — `student_labels.zip`, `mAP50` на `test`, три результата из браузера и 2–3 предложения о пропущенных цветках и лишних рамках при смене порога.
+- **Эндпоинт:** `POST /detect?confidence=0.4&total_cells=10`
+- **Тело запроса:** бинарные данные изображения (`application/octet-stream`, форматы JPG/PNG).
+- **Ответ (JSON):**
+  ```json
+  {
+    "eggs_count": 8,
+    "empty_cells": 2,
+    "total_cells": 10,
+    "image": "<base64 JPEG>"
+  }
+  ```
