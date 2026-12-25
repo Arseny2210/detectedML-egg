@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+runs/
+dataset/
+dataset_eggs/
+to_relabel/
+*.cache
+.DS_Store

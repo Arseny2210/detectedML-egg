@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0"
+		/>
+		<title>Контроль лотка яиц — Детектирование и подсчёт пустых ячеек</title>
+		<style>
+			:root {
+				--bg: #0f172a;
+				--card: #1e293b;
+				--border: #334155;
+				--text: #f8fafc;
+				--muted: #94a3b8;
+				--accent: #3b82f6;
+				--accent-hover: #2563eb;
+				--green: #22c55e;
+				--red: #ef4444;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+				background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 60%);
+				color: var(--text);
+				margin: 0;
+				min-height: 100vh;
+				padding: 32px 16px;
+			}
+			.container {
+				max-width: 1040px;
+				margin: 0 auto;
+			}
+			header {
+				text-align: center;
+				margin-bottom: 28px;
+			}
+			h1 {
+				font-size: 28px;
+				margin: 0 0 8px;
+				letter-spacing: -0.02em;
+			}
+			.subtitle {
+				color: var(--muted);
+				font-size: 15px;
+				margin: 0;
+			}
+			.card {
+				background: var(--card);
+				border: 1px solid var(--border);
+				border-radius: 16px;
+				padding: 24px;
+				box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+			}
+			.dropzone {
+				border: 2px dashed var(--border);
+				border-radius: 12px;
+				padding: 28px 20px;
+				text-align: center;
+				cursor: pointer;
+				transition:
+					border-color 0.2s,
+					background 0.2s;
+				margin-bottom: 20px;
+			}
+			.dropzone:hover,
+			.dropzone.dragover {
+				border-color: var(--accent);
+				background: rgba(59, 130, 246, 0.08);
+			}
+			.dropzone input {
+				display: none;
+			}
+			.dropzone-title {
+				font-weight: 600;
+				font-size: 16px;
+				margin-bottom: 4px;
+			}
+			.dropzone-sub {
+				color: var(--muted);
+				font-size: 13px;
+			}
+			.controls {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+				gap: 14px;
+				align-items: end;
+				margin-bottom: 20px;
+			}
+			.field label {
+				display: block;
+				font-size: 13px;
+				color: var(--muted);
+				margin-bottom: 6px;
+			}
+			.field input {
+				width: 100%;
+				padding: 10px 12px;
+				background: var(--bg);
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				color: var(--text);
+				font-size: 14px;
+			}
+			button {
+				width: 100%;
+				padding: 11px 18px;
+				background: var(--accent);
+				color: #fff;
+				border: none;
+				border-radius: 8px;
+				font-size: 15px;
+				font-weight: 600;
+				cursor: pointer;
+				transition:
+					background 0.2s,
+					transform 0.1s;
+			}
+			button:hover {
+				background: var(--accent-hover);
+			}
+			button:active {
+				transform: scale(0.98);
+			}
+			button:disabled {
+				opacity: 0.6;
+				cursor: wait;
+			}
+			.stats {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 12px;
+				margin: 20px 0;
+			}
+			.stat-box {
+				background: var(--bg);
+				border: 1px solid var(--border);
+				border-radius: 12px;
+				padding: 14px 18px;
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+			.stat-label {
+				color: var(--muted);
+				font-size: 14px;
+			}
+			.stat-val {
+				font-size: 24px;
+				font-weight: 700;
+			}
+			.full .stat-val {
+				color: var(--green);
+			}
+			.empty .stat-val {
+				color: var(--red);
+			}
+			.preview-grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+				gap: 16px;
+				margin-top: 16px;
+			}
+			.preview-box {
+				background: var(--bg);
+				border: 1px solid var(--border);
+				border-radius: 12px;
+				padding: 12px;
+				text-align: center;
+				display: none;
+			}
+			.preview-title {
+				font-size: 13px;
+				color: var(--muted);
+				margin-bottom: 10px;
+				font-weight: 600;
+			}
+			.preview-box img {
+				max-width: 100%;
+				border-radius: 8px;
+				display: block;
+				margin: 0 auto;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="container">
+			<header>
+				<h1>Контроль лотка яиц</h1>
+				<p class="subtitle">Автоматическое детектирование яиц и подсчёт пустых ячеек</p>
+			</header>
+
+			<div class="card">
+				<div
+					class="dropzone"
+					id="dropzone"
+					onclick="document.getElementById('fileInput').click()"
+				>
+					<input
+						type="file"
+						id="fileInput"
+						accept="image/jpeg,image/png"
+					/>
+					<div
+						class="dropzone-title"
+						id="fileLabel"
+					>
+						Нажмите или перетащите фотографию лотка сюда
+					</div>
+					<div class="dropzone-sub">Поддерживаются изображения форматов Джейпег и ПНГ</div>
+				</div>
+
+      <div class="controls">
+        <div class="field">
+          <label for="totalCells">Ячеек в лотке</label>
+          <input type="number" id="totalCells" value="10" min="1" max="60" />
+        </div>
+        <div class="field">
+          <label for="confInput">Порог уверенности</label>
+          <input type="number" id="confInput" value="0.4" min="0.05" max="0.95" step="0.05" />
+        </div>
+        <div>
+          <button id="runBtn" onclick="upload()">Проверить фото</button>
+        </div>
+      </div>
+
+				<div
+					class="stats"
+					id="stats"
+					style="display: none"
+				>
+					<div class="stat-box full">
+						<span class="stat-label">Найдено яиц</span>
+						<span
+							class="stat-val"
+							id="eggsCount"
+						>
+							0
+						</span>
+					</div>
+					<div class="stat-box empty">
+						<span class="stat-label">Пустых ячеек</span>
+						<span
+							class="stat-val"
+							id="emptyCells"
+						>
+							0
+						</span>
+					</div>
+				</div>
+
+				<div class="preview-grid">
+					<div
+						class="preview-box"
+						id="origBox"
+					>
+						<div class="preview-title">Исходная фотография</div>
+						<img
+							id="origImg"
+							alt="Исходная фотография"
+						/>
+					</div>
+					<div
+						class="preview-box"
+						id="resultBox"
+					>
+						<div class="preview-title">Результат детектирования</div>
+						<img
+							id="resultImg"
+							alt="Результат детектирования"
+						/>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const fileInput = document.getElementById('fileInput')
+			const dropzone = document.getElementById('dropzone')
+			const fileLabel = document.getElementById('fileLabel')
+			const origBox = document.getElementById('origBox')
+			const origImg = document.getElementById('origImg')
+			const resultBox = document.getElementById('resultBox')
+			const resultImg = document.getElementById('resultImg')
+
+			function showOriginal(file) {
+				fileLabel.textContent = 'Выбрано: ' + file.name
+				origImg.src = URL.createObjectURL(file)
+				origBox.style.display = 'block'
+				resultBox.style.display = 'none'
+				document.getElementById('stats').style.display = 'none'
+			}
+
+			fileInput.addEventListener('change', () => {
+				if (fileInput.files[0]) showOriginal(fileInput.files[0])
+			})
+
+			dropzone.addEventListener('dragover', e => {
+				e.preventDefault()
+				dropzone.classList.add('dragover')
+			})
+			dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'))
+			dropzone.addEventListener('drop', e => {
+				e.preventDefault()
+				dropzone.classList.remove('dragover')
+				if (e.dataTransfer.files[0]) {
+					fileInput.files = e.dataTransfer.files
+					showOriginal(e.dataTransfer.files[0])
+				}
+			})
+
+			async function upload() {
+				const file = fileInput.files[0]
+				if (!file) {
+					alert('Сначала выберите фотографию!')
+					return
+				}
+				const btn = document.getElementById('runBtn')
+				btn.disabled = true
+				btn.textContent = 'Анализируем...'
+
+				try {
+					const conf = document.getElementById('confInput').value
+					const total = document.getElementById('totalCells').value
+					const buf = await file.arrayBuffer()
+					const res = await fetch(`/detect?confidence=${conf}&total_cells=${total}`, {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/octet-stream' },
+						body: buf
+					})
+					if (!res.ok) {
+						alert('Ошибка обработки изображения')
+						return
+					}
+					const data = await res.json()
+					document.getElementById('eggsCount').textContent = data.eggs_count
+					document.getElementById('emptyCells').textContent = data.empty_cells
+					document.getElementById('stats').style.display = 'grid'
+					resultImg.src = 'data:image/jpeg;base64,' + data.image
+					resultBox.style.display = 'block'
+				} finally {
+					btn.disabled = false
+					btn.textContent = 'Проверить фото'
+				}
+			}
+		</script>
+	</body>
+</html>
