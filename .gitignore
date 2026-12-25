@@ -7,3 +7,6 @@ dataset_eggs/
 to_relabel/
 *.cache
 .DS_Store
+*.docx
+*.doc
+generate_docx.py
