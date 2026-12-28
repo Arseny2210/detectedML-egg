@@ -31,7 +31,7 @@ def create_app(weights):
     @app.post("/detect")
     def detect(
         photo: bytes = Body(media_type="application/octet-stream"),
-        confidence: float = Query(0.4, ge=0.01, le=1.0),
+        confidence: float = Query(0.2, ge=0.01, le=1.0),
         total_cells: int = Query(10, ge=1, le=60),
     ):
         try:
