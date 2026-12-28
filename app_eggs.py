@@ -6,8 +6,10 @@ from pathlib import Path
 
 import uvicorn
 import torchvision.ops as ops
+
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
+
 from PIL import Image, ImageOps
 from PIL.Image import open as open_image
 
@@ -39,8 +41,16 @@ def create_app(weights):
             raise HTTPException(400, "Не удалось открыть фото. Выберите JPG или PNG.") from None
 
         result = model.predict(
-            image, conf=confidence, iou=0.45, max_det=total_cells, imgsz=640, device="cpu", verbose=False
+            image, 
+            conf=confidence, 
+            iou=0.45, #Порог пересечения рамок при подавлении дубликатов
+            max_det=100, 
+            imgsz=640, 
+            device="cpu", 
+            verbose=False
         )[0]
+        
+        #удаление дубликатов
         if len(result.boxes) > 1:
             keep = ops.nms(result.boxes.xyxy, result.boxes.conf, 0.45)
             result = result[keep]
@@ -53,21 +63,35 @@ def create_app(weights):
             for i, box in enumerate(result.boxes.xyxy):
                 bw = float(box[2] - box[0])
                 bh = float(box[3] - box[1])
-                area_ratio = (bw * bh) / img_area
+                area_ratio = (bw * bh) / img_area #площадь рамки
+                #aspect - вытянутость рамки чтобы не брать участки стола в рамку 
                 aspect = max(bw, bh) / max(1.0, min(bw, bh))
                 if 0.005 <= area_ratio <= 0.14 and aspect <= 1.85:
                     valid_idx.append(i)
             result = result[valid_idx]
 
-        eggs_count = len(result.boxes)
-        empty_cells = max(0, total_cells - eggs_count)
+        cls_ids = result.boxes.cls.tolist() if len(result.boxes) > 0 else []
+        eggs_count = sum(1 for c in cls_ids if int(c) == 0)
+        empty_cells = sum(1 for c in cls_ids if int(c) == 1)
+        detected_total = eggs_count + empty_cells
+
+        img_w, img_h = image.size
+        img_area = img_w * img_h
+        eggs_area_px = sum(
+            float((box[2] - box[0]) * (box[3] - box[1]))
+            for box, c in zip(result.boxes.xyxy, cls_ids)
+            if int(c) == 0
+        )
+        eggs_area_percent = round((eggs_area_px / img_area) * 100, 2) if img_area > 0 else 0.0
 
         jpeg = BytesIO()
         Image.fromarray(result.plot()[..., ::-1]).save(jpeg, format="JPEG")
         return {
             "eggs_count": eggs_count,
             "empty_cells": empty_cells,
-            "total_cells": total_cells,
+            "total_cells": detected_total,
+            "eggs_area_px": round(eggs_area_px),
+            "eggs_area_percent": eggs_area_percent,
             "image": base64.b64encode(jpeg.getvalue()).decode("ascii"),
         }
 
